@@ -138,7 +138,7 @@ export default function Home() {
         </div>
         <div className="panel reveal">
           <div className="split">
-            <div><div className="lbl">Team member · 15%</div><div className="amt" style={{ color: "#a5b4fc" }}>$150</div></div>
+            <div><div className="lbl">Team member · 15%</div><div className="amt" style={{ color: "#2563eb" }}>$150</div></div>
             <div><div className="lbl">You · 85%</div><div className="amt grad">$850</div></div>
           </div>
           <p className="small" style={{ marginTop: 14 }}>Rates come from each person’s stored contract. Every calculation is saved and can be marked paid — a clean paper trail for the whole team.</p>

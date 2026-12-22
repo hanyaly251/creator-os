@@ -283,7 +283,7 @@ export default function Dashboard() {
             <p className="small">Record terms here; the commission % feeds payroll so payouts match what was signed. (File upload / PDF parsing is a future upgrade.)</p>
             <label>Title<input value={contract.title} onChange={(e) => setContract({ ...contract, title: e.target.value })} required /></label>
             <label>Other party<input value={contract.partyB} onChange={(e) => setContract({ ...contract, partyB: e.target.value })} /></label>
-            <label>Terms<textarea value={contract.terms} onChange={(e) => setContract({ ...contract, terms: e.target.value })} rows={3} style={{ width: "100%", background: "#0d1526", border: "1px solid var(--line)", color: "var(--text)", borderRadius: 10, padding: 11, margin: "6px 0 12px", font: "inherit" }} /></label>
+            <label>Terms<textarea value={contract.terms} onChange={(e) => setContract({ ...contract, terms: e.target.value })} rows={3} style={{ width: "100%", background: "#fff", border: "1px solid #cbd8ec", color: "var(--text)", borderRadius: 11, padding: 12, margin: "6px 0 14px", font: "inherit" }} /></label>
             <label>Commission %<input type="number" min="0" max="100" value={contract.commissionRate} onChange={(e) => setContract({ ...contract, commissionRate: e.target.value })} /></label>
             <button className="btn" type="submit">Save contract</button>
           </form>
