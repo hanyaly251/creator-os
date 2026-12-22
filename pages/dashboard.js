@@ -34,6 +34,7 @@ export default function Dashboard() {
   const [dbReady, setDbReady] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [syncMsg, setSyncMsg] = useState("");
+  const [dealTerms, setDealTerms] = useState("");
 
   const [member, setMember] = useState({ name: "", email: "", role: "Editor", commissionRate: 15 });
   const [record, setRecord] = useState({ videoTitle: "", totalRevenue: "", commissionRate: 15, memberName: "" });
@@ -48,13 +49,14 @@ export default function Dashboard() {
       if (cancelled) return;
       setUser(me.user);
 
-      const [ytData, dealsData, teamData, payrollData, contractsData, ideasData] = await Promise.all([
+      const [ytData, dealsData, teamData, payrollData, contractsData, ideasData, settingsData] = await Promise.all([
         api("/api/youtube-stats"),
         api("/api/brand-deals"),
         api("/api/team"),
         api("/api/payroll"),
         api("/api/contracts"),
         api("/api/ideas"),
+        api("/api/settings"),
       ]);
       if (cancelled) return;
       setYt(ytData && ytData.source ? ytData : null);
@@ -67,11 +69,13 @@ export default function Dashboard() {
         setRecords(payrollData.items || []);
         setContracts(contractsData.items || []);
         setIdeas(ideasData.items || []);
+        setDealTerms(settingsData.terms || "");
       } else {
         setTeam(loadLocal("team", []));
         setRecords(loadLocal("records", []));
         setContracts(loadLocal("contracts", []));
         setIdeas(loadLocal("ideas", []));
+        setDealTerms(loadLocal("terms", ""));
       }
       setHydrated(true);
     })();
@@ -84,6 +88,7 @@ export default function Dashboard() {
   useEffect(() => { if (hydrated && !dbReady) saveLocal("records", records); }, [records, hydrated, dbReady]);
   useEffect(() => { if (hydrated && !dbReady) saveLocal("contracts", contracts); }, [contracts, hydrated, dbReady]);
   useEffect(() => { if (hydrated && !dbReady) saveLocal("ideas", ideas); }, [ideas, hydrated, dbReady]);
+  useEffect(() => { if (hydrated && !dbReady) saveLocal("terms", dealTerms); }, [dealTerms, hydrated, dbReady]);
 
   const totals = useMemo(() => {
     const teamPay = records.reduce((s, r) => s + (Number(r.totalRevenue) * Number(r.commissionRate)) / 100, 0);
@@ -100,11 +105,13 @@ export default function Dashboard() {
     setSyncMsg("Syncing Gmail…");
     const r = await api("/api/gmail-sync", { method: "POST", body: "{}" });
     if (r.ok) {
-      setSyncMsg(`Gmail sync done: ${r.inserted} new deal(s) from ${r.synced} email(s).`);
+      setSyncMsg(r.inserted > 0
+        ? `Found ${r.inserted} new brand deal${r.inserted === 1 ? "" : "s"} — spam and newsletters were filtered out.`
+        : "No new brand deals in your inbox right now.");
       const d = await api("/api/brand-deals");
       setDeals(d.deals || []);
     } else {
-      setSyncMsg(r.error || "Gmail sync failed.");
+      setSyncMsg(r.error || "We couldn't sync your inbox just now. Please try again.");
     }
   }
 
@@ -164,11 +171,30 @@ export default function Dashboard() {
     }
     setIdea({ title: "", niche: "", score: 7 });
   }
-  async function setDealStatus(deal, status) {
+  async function dealAction(deal, action) {
+    setSyncMsg(action === "reject" ? "Rejecting deal…" : "Sending your acceptance reply…");
     if (dbReady) {
-      await api("/api/brand-deals", { method: "POST", body: JSON.stringify({ id: deal.id, status, company: deal.company, offerAmount: deal.offerAmount, deadline: deal.deadline, commissionRate: deal.commissionRate, requirements: deal.requirements }) });
+      const r = await api("/api/brand-deals", { method: "POST", body: JSON.stringify({ id: deal.id, action, terms: dealTerms }) });
+      if (r.message) setSyncMsg(r.message);
+      else if (r.error) setSyncMsg(r.error);
+      else setSyncMsg(action === "reject" ? "Deal rejected." : "Deal accepted.");
+      const newStatus = r.status || (action === "reject" ? "rejected" : "accepted");
+      setDeals(deals.map((d) => (d.id === deal.id ? { ...d, status: newStatus, acceptanceEmailed: r.emailed ?? d.acceptanceEmailed } : d)));
+    } else {
+      setSyncMsg(action === "reject"
+        ? "Deal rejected — saved on this device."
+        : "Deal accepted — saved on this device. Connect your inbox to send the reply email automatically.");
+      setDeals(deals.map((d) => (d.id === deal.id ? { ...d, status: action === "reject" ? "rejected" : "accepted" } : d)));
     }
-    setDeals(deals.map((d) => (d.id === deal.id ? { ...d, status } : d)));
+  }
+
+  async function saveTerms() {
+    if (dbReady) {
+      await api("/api/settings", { method: "POST", body: JSON.stringify({ terms: dealTerms }) });
+      setSyncMsg("Your acceptance terms are saved — they'll be included when you accept a deal.");
+    } else {
+      setSyncMsg("Your acceptance terms are saved on this device.");
+    }
   }
 
   if (!user) return <main className="center"><p>Loading Creator OS…</p></main>;
@@ -179,7 +205,7 @@ export default function Dashboard() {
         <div className="logo"><img src="/logo.svg" alt="" /> Creator OS</div>
         <div className="row">
           <div className="avatar">{(user.name || "C").split(" ").map((w) => w[0]).slice(0, 2).join("")}</div>
-          <div><div style={{ fontWeight: 700, fontSize: 14 }}>{user.name}</div><div className="small">{user.email} · {dbReady ? "Database connected" : "Browser storage — add DATABASE_URL to sync"}</div></div>
+          <div><div style={{ fontWeight: 700, fontSize: 14 }}>{user.name}</div><div className="small">{user.email} · {dbReady ? "Saved to your account" : "Saved on this device"}</div></div>
           <button className="btn secondary" onClick={logout}>Sign out</button>
         </div>
       </div>
@@ -204,7 +230,7 @@ export default function Dashboard() {
           <div className="grid">
             <div className="card"><h3>Subscribers</h3><div className="big">{yt?.subscriberCount != null ? Number(yt.subscriberCount).toLocaleString() : "—"}</div><p className="small">{yt?.channelTitle || ""}</p></div>
             <div className="card"><h3>Videos</h3><div className="big">{yt?.videoCount != null ? Number(yt.videoCount).toLocaleString() : "—"}</div><p className="small">Lifetime views: {yt?.viewCount != null ? Number(yt.viewCount).toLocaleString() : "—"}</p></div>
-            <div className="card"><h3>Revenue (28d)</h3><div className="big">{(yt?.revenue ?? yt?.revenueEstimate) != null ? money(yt.revenue ?? yt.revenueEstimate) : "—"}</div><p className="small">{yt?.source ? `${yt.source} — ` : ""}{yt?.note || ""}</p></div>
+            <div className="card"><h3>Revenue (28d)</h3><div className="big">{(yt?.revenue ?? yt?.revenueEstimate) != null ? money(yt.revenue ?? yt.revenueEstimate) : "—"}</div><p className="small">{yt?.revenue != null ? "Last 28 days · from YouTube Analytics" : yt?.connected ? "Connected — revenue will appear here" : ""}</p></div>
             <div className="card"><h3>Pending brand deals</h3><div className="big">{deals.filter((d) => d.status === "pending").length}</div><p className="small">Team: {team.length} · Commission records: {records.length}</p></div>
           </div>
           <div className="panel">
@@ -215,26 +241,69 @@ export default function Dashboard() {
       )}
 
       {tab === "Brand Deals" && (
-        <div className="panel">
-          <h2>Brand deals</h2>
-          <p className="small">Sync pulls brand/sponsor emails from your Gmail into deals (needs DATABASE_URL + Google sign-in with Gmail access, and the Gmail API enabled).</p>
-          <div className="row" style={{ margin: "10px 0" }}>
-            <button className="btn" onClick={syncGmail}>Sync Gmail deals</button>
-            {syncMsg && <span className="small">{syncMsg}</span>}
+        <>
+          <div className="panel">
+            <h2>Brand deals</h2>
+            <p className="small">We scan your inbox for real sponsorship offers — spam, newsletters, and sales promos are filtered out automatically. Accepting a deal sends a reply from your own Gmail with your terms below.</p>
+            <div className="row" style={{ margin: "14px 0" }}>
+              <button className="btn" onClick={syncGmail}>Sync Gmail deals</button>
+              {syncMsg && <span className="small">{syncMsg}</span>}
+            </div>
+            <label>Your acceptance terms
+              <textarea
+                value={dealTerms}
+                onChange={(e) => setDealTerms(e.target.value)}
+                rows={4}
+                placeholder={"e.g. One 60-second dedicated integration in a long-form video. Usage: organic posting only, 90 days. Payment via bank transfer within 30 days of invoice. Rates valid for 14 days."}
+                style={{ width: "100%", background: "#fff", border: "1px solid #cbd8ec", color: "var(--text)", borderRadius: 11, padding: 12, margin: "6px 0 8px", font: "inherit" }}
+              />
+            </label>
+            <p className="small">Included automatically when you accept a deal. Leave empty and we'll accept right away with a simple confirmation. Applies to every brand.</p>
+            <div style={{ marginTop: 10 }}><button className="btn secondary ghost-sm" onClick={saveTerms}>Save my terms</button></div>
           </div>
+
           {deals.length === 0 && (
-            <div className="empty"><b>No brand deals yet</b>Sync your Gmail above — sponsor emails will appear here with amount, deadline and requirements.</div>
+            <div className="empty"><b>No brand deals yet</b>Press “Sync Gmail deals” — genuine sponsor offers will appear here with the amount, deadline, and why they matched.</div>
           )}
-          <table><thead><tr><th>Company</th><th>Offer</th><th>Deadline</th><th>Status</th><th>Requirements</th><th>Decision</th></tr></thead>
-          <tbody>{deals.map((d) => (
-            <tr key={d.id}><td>{d.company}</td><td>{money(d.offerAmount)}</td><td>{d.deadline || "—"}</td>
-            <td><span className={d.status === "pending" ? "pill warn" : "pill ok"}>{d.status}</span></td><td>{d.requirements}</td>
-            <td><div className="row">
-              <button className="btn secondary" onClick={() => setDealStatus(d, "accepted")}>Accept</button>
-              <button className="btn secondary" onClick={() => setDealStatus(d, "rejected")}>Reject</button>
-            </div></td></tr>
-          ))}</tbody></table>
-        </div>
+
+          <div className="grid">
+            {deals.map((d) => (
+              <div className={`card deal-card${d.status === "rejected" ? " is-rejected" : ""}`} key={d.id}>
+                <div className="row" style={{ justifyContent: "space-between" }}>
+                  <b style={{ color: "#10233f" }}>{d.company}</b>
+                  <span className={`pill ${d.status === "accepted" ? "ok" : d.status === "rejected" ? "bad" : "warn"}`}>{d.status}</span>
+                </div>
+                <div className="big">{d.offerAmount > 0 ? money(d.offerAmount) : "Offer in email"}</div>
+                {d.subject && <p className="small" style={{ fontWeight: 600, color: "var(--text)" }}>{d.subject}</p>}
+                <p className="small">{d.requirements}</p>
+                <div className="row" style={{ marginTop: 10 }}>
+                  {d.matchScore > 0 && <span className={`pill ${d.matchScore >= 80 ? "ok" : "warn"}`}>{d.matchScore >= 80 ? "High match" : "Possible match"} · {d.matchScore}</span>}
+                  {d.deadline && <span className="pill">Reply by {d.deadline}</span>}
+                </div>
+                {d.matchReasons && (
+                  <p className="small" style={{ marginTop: 8 }}>
+                    Detected: {String(d.matchReasons).split(";").map((s) => s.trim()).filter((s) => s && !s.startsWith("negative")).slice(0, 3).join(" · ")}
+                  </p>
+                )}
+                <div className="row" style={{ marginTop: 14 }}>
+                  {d.status === "pending" && (
+                    <>
+                      <button className="btn" onClick={() => dealAction(d, "accept")}>Accept &amp; reply</button>
+                      <button className="btn danger" onClick={() => dealAction(d, "reject")}>Reject</button>
+                    </>
+                  )}
+                  {d.status === "accepted" && (
+                    <>
+                      <span className="pill ok">Accepted{d.acceptanceEmailed ? " · reply sent" : ""}</span>
+                      <button className="btn secondary ghost-sm" onClick={() => dealAction(d, "resend")}>Resend reply</button>
+                    </>
+                  )}
+                  {d.status === "rejected" && <span className="pill bad">Rejected</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
       )}
 
       {tab === "Team" && (
@@ -308,7 +377,7 @@ export default function Dashboard() {
         </>
       )}
 
-      <p className="small">{dbReady ? "Saved to your database, per account." : "Saved only in this browser. Add the free Neon DATABASE_URL to persist per account on the server — see README."}</p>
+      <p className="small">{dbReady ? "Saved to your account — visible on any device you sign in on." : "Saved on this device only."}</p>
     </main>
   );
 }

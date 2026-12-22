@@ -48,7 +48,8 @@ In [Google Cloud Console](https://console.cloud.google.com/):
 4. Sign in with Google and allow YouTube + Gmail access. The refresh token is
    stored server-side (Neon) so revenue + Gmail sync keep working.
    - Tight scopes: `youtube.readonly`, `yt-analytics.readonly`,
-     `gmail.readonly` may require Google app verification before *other*
+     `gmail.readonly`, `gmail.send` (acceptance reply emails, sent only when
+     the creator presses Accept) may require Google app verification before *other*
      users can consent. Your own/test accounts work before verification.
 
 > **Domain ownership verification — do not remove:**

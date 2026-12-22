@@ -19,7 +19,7 @@ export default function Terms() {
       <p>By accessing or using Creator OS (the “Service”), you agree to these Terms of Service and our <Link href="/privacy">Privacy Policy</Link>. If you do not agree, do not use the Service. Creator OS is provided by its open-source contributors (see the <a href="https://github.com/hanyaly251/creator-os" target="_blank" rel="noreferrer">GitHub repository</a>).</p>
 
       <h2>2. What the Service does</h2>
-      <p>Creator OS helps creators view YouTube channel analytics, organise brand deals (including syncing sponsor emails from Gmail with your permission), manage team records, store contract terms, and calculate payroll/commission splits from data you enter or connect.</p>
+      <p>Creator OS helps creators view YouTube channel analytics, organise brand deals (including syncing sponsor emails from Gmail with your permission, and — only when you press Accept — sending a reply email from your Gmail with your saved terms), manage team records, store contract terms, and calculate payroll/commission splits from data you enter or connect.</p>
 
       <h2>3. Accounts and sign-in</h2>
       <ul>

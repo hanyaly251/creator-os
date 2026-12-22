@@ -22,7 +22,7 @@ export default function Privacy() {
       <ul>
         <li><strong>Google account data (if you sign in with Google):</strong> your name, email address, and profile picture, provided by Google's sign-in.</li>
         <li><strong>YouTube data:</strong> channel statistics (subscribers, views, videos) and, with your permission, estimated revenue from the YouTube Analytics API.</li>
-        <li><strong>Gmail data:</strong> only when you press “Sync Gmail deals” — message metadata and snippets of emails matching brand/sponsor keywords, used to create deal records.</li>
+        <li><strong>Gmail data:</strong> only when you press “Sync Gmail deals” — message metadata and snippets of emails matching brand/sponsor keywords, used to create deal records. When you accept a deal, we send one reply email from your account to the brand, using the terms you provide.</li>
         <li><strong>Data you enter:</strong> team members, commission rates, payroll records, contract terms, video ideas, and brand-deal decisions.</li>
         <li><strong>Connection tokens:</strong> a Google refresh token is stored server-side so your YouTube/Gmail connection keeps working between visits. You can revoke it any time in your Google Account permissions.</li>
         <li><strong>Technical data:</strong> our hosting provider (Wasmer) processes requests and may keep standard server logs (such as IP address and timestamps) for security and reliability.</li>

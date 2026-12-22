@@ -40,7 +40,7 @@ export default function Login() {
           <p className="small" style={{ fontSize: 15 }}>Sign in to connect YouTube Studio, sync Gmail brand deals, and manage your team.</p>
 
           {error === "google_not_configured" && (
-            <div className="err">Google sign-in is not configured yet. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the host env vars.</div>
+            <div className="err">Google sign-in is temporarily unavailable. Please try again later.</div>
           )}
           {error === "google_failed" && <div className="err">Google sign-in failed. Please try again.</div>}
 
@@ -49,12 +49,9 @@ export default function Login() {
           </a>
 
           <p className="small" style={{ marginTop: 18, lineHeight: 1.6 }}>
-            We request read-only YouTube, YouTube Analytics, and Gmail access so we can show your
-            analytics and sync deal emails. We never post or send anything on your behalf.
-          </p>
-          <p className="small" style={{ marginTop: 16 }}>
-            Redirect URI to allow-list in Google Cloud Console:<br />
-            <code>https://YOUR-DOMAIN/api/auth/callback</code>
+            We request read access to your YouTube analytics and Gmail so we can show your
+            analytics and sync deal emails. When you accept a deal, we send one reply from
+            your Gmail with your terms — only when you press Accept.
           </p>
           <p style={{ marginTop: 18 }}><Link href="/">← Back to home</Link></p>
           <p className="small" style={{ marginTop: 10 }}>

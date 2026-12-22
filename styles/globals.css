@@ -171,6 +171,11 @@ tbody tr:hover{background:#f0f7ff}
 .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid #cbd8ec;background:#fff}
 .pill.ok{color:#047857;border-color:#a7f3d0;background:#ecfdf5}
 .pill.warn{color:#92400e;border-color:#fde68a;background:#fffbeb}
+.pill.bad{color:#b91c1c;border-color:#fecaca;background:#fef2f2}
+.btn.danger{background:linear-gradient(92deg,#dc2626,#b91c1c);color:#fff;box-shadow:0 10px 26px rgba(220,38,38,.28)}
+.btn.danger:hover{box-shadow:0 16px 36px rgba(220,38,38,.35)}
+.deal-card.is-rejected{opacity:.72;border-color:#fecaca}
+.deal-card.is-rejected:hover{transform:none}
 .empty{border:1.5px dashed #b6c7e2;border-radius:16px;padding:30px 22px;text-align:center;color:var(--muted);background:rgba(255,255,255,.6)}
 .empty b{color:var(--text);display:block;font-size:16px;margin-bottom:6px}
 .connect-banner{border:1px solid #bfdbfe;background:linear-gradient(90deg,#eff6ff,#f0f9ff);border-radius:var(--radius);padding:22px;display:flex;justify-content:space-between;gap:18px;align-items:center;flex-wrap:wrap;margin:18px 0}
