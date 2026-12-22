@@ -19,7 +19,7 @@ export default function App({ Component, pageProps }) {
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
 
-    // Cursor-following specular highlight on cards and panels.
+    // Cursor-following sheen on glass cards/panels.
     const onMove = (e) => {
       const el = e.target && e.target.closest ? e.target.closest(".card,.panel,.preview") : null;
       if (!el) return;
@@ -42,9 +42,6 @@ export default function App({ Component, pageProps }) {
         <title>Creator OS — The Creator Operating System</title>
         <meta name="description" content="YouTube analytics, brand deals, team, payroll and contracts in one creator operating system." />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
         {process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION && (
           <meta name="google-site-verification" content={process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION} />
         )}
