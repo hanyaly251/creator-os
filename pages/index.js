@@ -19,12 +19,38 @@ const BARS = [34, 52, 44, 68, 58, 82, 72, 95, 84, 100];
 export default function Home() {
   useEffect(() => {
     const els = document.querySelectorAll(".reveal");
-    if (!("IntersectionObserver" in window)) { els.forEach((e) => e.classList.add("in")); return; }
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
-    }, { threshold: 0.12 });
-    els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
+    let io = null;
+    if ("IntersectionObserver" in window) {
+      io = new IntersectionObserver((entries) => {
+        entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+      }, { threshold: 0.12 });
+      els.forEach((e) => io.observe(e));
+    } else {
+      els.forEach((e) => e.classList.add("in"));
+    }
+
+    // Gentle 3D tilt on the product preview (skipped for reduced-motion users).
+    const zone = document.querySelector(".preview-zone");
+    const fine = window.matchMedia("(pointer: fine)").matches;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let onMove = null;
+    let onLeave = null;
+    if (zone && fine && !reduced) {
+      zone.style.transition = "transform .25s ease-out";
+      onMove = (e) => {
+        const r = zone.getBoundingClientRect();
+        const px = (e.clientX - r.left) / r.width - 0.5;
+        const py = (e.clientY - r.top) / r.height - 0.5;
+        zone.style.transform = `rotateY(${(px * 7).toFixed(2)}deg) rotateX(${(-py * 7).toFixed(2)}deg)`;
+      };
+      onLeave = () => { zone.style.transform = ""; };
+      zone.addEventListener("mousemove", onMove);
+      zone.addEventListener("mouseleave", onLeave);
+    }
+    return () => {
+      if (io) io.disconnect();
+      if (zone && onMove) { zone.removeEventListener("mousemove", onMove); zone.removeEventListener("mouseleave", onLeave); }
+    };
   }, []);
 
   return (
@@ -89,6 +115,13 @@ export default function Home() {
             </div>
           </div>
         </div>
+        <div className="marquee" aria-hidden="true">
+          <div className="marquee-track">
+            {[0, 1].map((dup) => (
+              <span key={dup}>YouTube Analytics ✦ Gmail Brand Deals ✦ Team Management ✦ Payroll &amp; Commissions ✦ Contracts ✦ Video Ideas ✦&nbsp;</span>
+            ))}
+          </div>
+        </div>
       </section>
 
       <section id="features" className="section">
@@ -143,6 +176,59 @@ export default function Home() {
           </div>
           <p className="small" style={{ marginTop: 14 }}>Rates come from each person’s stored contract. Every calculation is saved and can be marked paid — a clean paper trail for the whole team.</p>
         </div>
+      </section>
+
+      <section className="section">
+        <div className="section-head reveal">
+          <div className="kicker">Product tour</div>
+          <h2>One workspace, <span className="grad">every job</span></h2>
+          <p className="lede" style={{ fontSize: 16 }}>Everything a growing channel juggles — pictured as it feels inside Creator OS.</p>
+        </div>
+        <div className="grid">
+          <article className="card reveal">
+            <h3 style={{ marginTop: 0 }}>📈 Analytics at a glance</h3>
+            <div className="mini-chart" aria-hidden="true">
+              {[38, 56, 47, 70, 62, 86, 100].map((h, i) => (
+                <div key={i} className="bar" style={{ height: h + "%", animationDelay: (i * 0.1) + "s" }} />
+              ))}
+            </div>
+            <p style={{ marginTop: 14 }}>Subscribers, views, videos and 28-day revenue from your own channel — always current, never typed in by hand.</p>
+          </article>
+          <article className="card reveal">
+            <h3 style={{ marginTop: 0 }}>🤝 Deals, already filtered</h3>
+            <div className="mini-row"><span><b>TechBrand Studios</b> · $5,000</span><span className="pill ok">High match · 92</span></div>
+            <div className="mini-row"><span><b>FashionForward</b> · $3,500</span><span className="pill ok">High match · 87</span></div>
+            <div className="mini-row"><span>Newsletters &amp; sales spam</span><span className="pill bad">Filtered out</span></div>
+            <p style={{ marginTop: 14 }}>Our detection engine scores every sponsor email across many signals, so only genuine offers reach your pipeline.</p>
+          </article>
+          <article className="card reveal">
+            <h3 style={{ marginTop: 0 }}>💸 Every payout, split for you</h3>
+            <div className="split-bar" aria-hidden="true">
+              <div className="seg-team" style={{ width: "15%" }} />
+              <div className="seg-you" style={{ width: "85%" }} />
+            </div>
+            <div className="row" style={{ marginTop: 10, justifyContent: "space-between" }}>
+              <span className="small">Team · 15%</span><span className="small">You · 85%</span>
+            </div>
+            <p style={{ marginTop: 12 }}>Rates come from each person’s stored contract. Creator OS calculates, tracks pending vs paid, and keeps the paper trail.</p>
+          </article>
+        </div>
+
+        <div className="steps" style={{ marginTop: 22 }}>
+          <div className="card reveal"><h3 style={{ marginTop: 0 }}>🎬 Solo creator? Start here</h3><p>Connect your channel, sync your inbox, and let Creator OS keep analytics and deals organised while you focus on making videos. Add your first contract and commission split in minutes.</p></div>
+          <div className="card reveal"><h3 style={{ marginTop: 0 }}>👥 Growing into a team?</h3><p>Add editors, thumbnail makers, and managers with their roles and rates. Every video’s revenue splits itself correctly — no spreadsheet, no awkward money conversations, just a clear record everyone can trust.</p></div>
+        </div>
+      </section>
+
+      <section className="section faq" style={{ paddingTop: 10 }}>
+        <div className="section-head reveal">
+          <div className="kicker">Questions</div>
+          <h2>Before you <span className="grad">ask</span></h2>
+        </div>
+        <details className="reveal"><summary>How do brand deals get into Creator OS?</summary><p>Press “Sync Gmail deals” after connecting your inbox. We scan for sponsorship signals — offer amounts, deliverables, campaign language, authenticated company senders — and filter out newsletters, retail promos, and spam. Only strong matches become deals, each showing why it matched.</p></details>
+        <details className="reveal"><summary>Does Creator OS pay my team for me?</summary><p>It calculates exactly what each person is owed per video, from the rates in their stored contracts, and tracks pending vs paid. You still send the actual payment yourself — Creator OS keeps the record clean so nothing is missed or double-paid.</p></details>
+        <details className="reveal"><summary>Is my YouTube and Gmail data sold or shared?</summary><p>No. Your data is stored in your own account-scoped database and shown only to you. We never sell personal data or use Google data for advertising. Details are in our <Link href="/privacy">Privacy Policy</Link>.</p></details>
+        <details className="reveal"><summary>Can I run Creator OS myself?</summary><p>Yes — it’s open source under the MIT License. The full code is on <a href="https://github.com/hanyaly251/creator-os" target="_blank" rel="noreferrer">GitHub</a>; deploy it on any Next.js host with your own free database and Google keys, or just use creatoros.wasmer.app.</p></details>
       </section>
 
       <section className="cta reveal">
