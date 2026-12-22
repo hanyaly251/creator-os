@@ -10,7 +10,7 @@
   --skyY:0px;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth}
+html{scroll-behavior:smooth;background:#dfe9f2}
 html,body{margin:0;padding:0}
 body{
   background:linear-gradient(180deg,#dbeafe,#ffffff 55%,#e0f2fe);
@@ -189,8 +189,8 @@ tbody tr:hover{background:#f0f7ff}
 .connect-banner h2{margin:0 0 6px;font-size:20px;color:#10233f}
 
 /* Photorealistic cloud sky (behind all glass), gentle scroll parallax */
-.sky{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none;background:linear-gradient(180deg,#C4D1DC,#F8F9FA 55%,#E2E6EB)}
-.sky img{width:100%;height:100%;object-fit:cover;transform:scale(1.08) translateY(calc(var(--skyY,0px) * -0.05));will-change:transform}
+.sky{position:fixed;inset:0;overflow:hidden;z-index:-1;pointer-events:none;background:#dfe9f2 url("/clouds.webp") center/cover no-repeat}
+.sky img{position:relative;width:114%;max-width:none;height:114%;left:-7%;top:-7%;object-fit:cover;transform:translateY(calc(var(--skyY,0px) * -0.045));will-change:transform}
 .sky::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(248,249,250,.42) 0%,rgba(248,249,250,.08) 34%,rgba(248,249,250,.18) 68%,rgba(226,230,235,.5) 100%)}
 
 /* Marquee strip */

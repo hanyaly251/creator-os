@@ -11,7 +11,8 @@ export default function App({ Component, pageProps }) {
     const onScroll = () => {
       if (raf) return;
       raf = requestAnimationFrame(() => {
-        document.documentElement.style.setProperty("--skyY", `${window.scrollY}px`);
+        // Clamp parallax travel so the photo always covers the viewport.
+        document.documentElement.style.setProperty("--skyY", `${Math.min(window.scrollY, 800)}px`);
         raf = null;
       });
     };
