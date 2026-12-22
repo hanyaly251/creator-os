@@ -1,0 +1,15 @@
+import "../styles/globals.css";
+import Head from "next/head";
+
+export default function App({ Component, pageProps }) {
+  return (
+    <>
+      <Head>
+        <title>Creator OS — The Creator Operating System</title>
+        <meta name="description" content="YouTube analytics, brand deals, team, payroll and contracts in one creator operating system." />
+        <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+      </Head>
+      <Component {...pageProps} />
+    </>
+  );
+}
