@@ -75,14 +75,15 @@ export default async function handler(req, res) {
 
     // accept / resend: save status + terms snapshot, then email the brand
     // from the creator's own Gmail account.
-    const { subject, body } = acceptanceEmail({ deal, terms, creatorName: user.name });
+    const savedTerms = action === "accept" ? (terms || "").trim() : (deal.accepted_terms || "");
+    const { subject, body } = acceptanceEmail({ deal, terms: savedTerms, creatorName: user.name });
     const send = deal.sender_email
       ? await sendGmailMessage(userEmail, { to: deal.sender_email, subject, body })
       : { ok: false, reason: "no-recipient" };
 
     await sql.query(
       "UPDATE cos_deals SET status='accepted', accepted_terms=$2, acceptance_emailed=$3 WHERE id=$1",
-      [id, (terms || "").trim(), Boolean(send.ok)]
+      [id, savedTerms, Boolean(send.ok)]
     );
 
     let userMessage;

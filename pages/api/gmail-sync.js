@@ -2,7 +2,7 @@ import { hasDB, getSql, ensureSchema, requireUser } from "../../lib/db";
 import { getAccessToken } from "../../lib/google";
 import { scoreDeal } from "../../lib/deal-engine.mjs";
 
-// Flatten a parsed Gmail message into plain text (capped), preferring
+// Flatten a Gmail message into plain text (capped), preferring
 // text/plain parts and stripping HTML tags when only HTML is present.
 function extractBody(msg, limit = 1400) {
   if (!msg || !msg.payload) return "";
@@ -12,7 +12,7 @@ function extractBody(msg, limit = 1400) {
     const b = payload.body && payload.body.data;
     if (b) {
       let decoded = "";
-      try { decoded = atob(b); } catch { decoded = ""; }
+      try { decoded = Buffer.from(b, "base64").toString("utf8"); } catch { decoded = ""; }
       if (decoded) {
         if (payload.mimeType === "text/html") html += decoded;
         else plain += decoded + " ";
@@ -46,7 +46,7 @@ export default async function handler(req, res) {
   await ensureSchema(sql);
 
   const q = encodeURIComponent(
-    '(sponsor OR sponsorship OR "brand deal" OR "paid partnership" OR collab OR collaboration OR partnership OR ambassador OR "rate card" OR "media kit") -unsubscribe'
+    '(sponsor OR sponsorship OR "brand deal" OR "paid partnership" OR "paid promotion" OR "rate card" OR "media kit" OR ambassador OR collab) -unsubscribe'
   );
   const listRes = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${q}&maxResults=40`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -85,7 +85,7 @@ export default async function handler(req, res) {
     // the full body and score again. A real pitch often buries the ask
     // past the first 150 characters.
     if (!result.isDeal && result.score >= 30) {
-      const fullRes = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=parse`, {
+      const fullRes = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=full`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const full = await fullRes.json();
