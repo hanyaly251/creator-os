@@ -2,6 +2,30 @@ import { hasDB, getSql, ensureSchema, requireUser } from "../../lib/db";
 import { getAccessToken } from "../../lib/google";
 import { scoreDeal } from "../../lib/deal-engine.mjs";
 
+// Flatten a parsed Gmail message into plain text (capped), preferring
+// text/plain parts and stripping HTML tags when only HTML is present.
+function extractBody(msg, limit = 1400) {
+  if (!msg || !msg.payload) return "";
+  let plain = "";
+  let html = "";
+  const walk = (payload) => {
+    const b = payload.body && payload.body.data;
+    if (b) {
+      let decoded = "";
+      try { decoded = atob(b); } catch { decoded = ""; }
+      if (decoded) {
+        if (payload.mimeType === "text/html") html += decoded;
+        else plain += decoded + " ";
+      }
+      return;
+    }
+    for (const part of payload.parts || []) walk(part);
+  };
+  walk(msg.payload);
+  const out = (plain || html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
+  return out.slice(0, limit);
+}
+
 // Sync potential brand deals from the signed-in user's Gmail.
 // Every candidate email is scored by the detection engine; only emails
 // with strong deal evidence are saved. Spam/newsletters never become deals.
@@ -22,7 +46,7 @@ export default async function handler(req, res) {
   await ensureSchema(sql);
 
   const q = encodeURIComponent(
-    '(brand OR sponsor OR sponsorship OR partnership OR collaboration OR "paid promotion" OR ambassador) -from:youtube -unsubscribe'
+    '(sponsor OR sponsorship OR "brand deal" OR "paid partnership" OR collab OR collaboration OR partnership OR ambassador OR "rate card" OR "media kit") -unsubscribe'
   );
   const listRes = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${q}&maxResults=40`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -49,13 +73,26 @@ export default async function handler(req, res) {
     const fromEmail = fromEmailMatch ? fromEmailMatch[0] : "";
     const fromName = fromRaw.replace(/<[^>]+>/g, "").replace(/"/g, "").trim();
 
-    const result = scoreDeal({
+    const common = {
       subject: getH("Subject"),
-      snippet: msg.snippet || "",
       fromName: fromEmail ? fromName || fromEmail : fromRaw,
       fromEmail,
       authResults: getH("Authentication-Results"),
-    });
+    };
+    let result = scoreDeal({ ...common, snippet: msg.snippet || "" });
+
+    // Near-miss pass: the subject and snippet weren't conclusive, so pull
+    // the full body and score again. A real pitch often buries the ask
+    // past the first 150 characters.
+    if (!result.isDeal && result.score >= 30) {
+      const fullRes = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=parse`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const full = await fullRes.json();
+      const body = extractBody(full);
+      if (body) result = scoreDeal({ ...common, snippet: msg.snippet || "", body });
+    }
+
     if (!result.isDeal) continue; // spam / newsletter / not a deal — never stored
 
     const id = "gmail-" + m.id;
