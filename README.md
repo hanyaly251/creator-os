@@ -51,6 +51,16 @@ In [Google Cloud Console](https://console.cloud.google.com/):
      `gmail.readonly` may require Google app verification before *other*
      users can consent. Your own/test accounts work before verification.
 
+> **Domain ownership verification — do not remove:**
+> `public/googleb7ac264142a8aad2.html` is the Google Search Console HTML-file
+> verification file for OAuth branding/homepage ownership. **Never delete or
+> rename it** (and keep it deployed at `/googleb7ac264142a8aad2.html`), or
+> Search Console ownership — and OAuth branding verification — can be lost.
+> For redundancy, also add the HTML-tag method in Search Console
+> (Settings → Ownership verification → Add verification method) and set
+> `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` to its `content="..."` value on the
+> host, then redeploy. The app renders that meta tag when the env var is set.
+
 What you get when connected:
 
 - **YouTube Analytics API** → real estimated revenue (last 28 days), plus
