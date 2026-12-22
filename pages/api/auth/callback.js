@@ -1,4 +1,5 @@
 import { sessionCookie } from "../../../lib/session";
+import { saveRefreshToken } from "../../../lib/google";
 
 export default async function handler(req, res) {
   const { code, error } = req.query;
@@ -33,6 +34,16 @@ export default async function handler(req, res) {
       { headers: { Authorization: `Bearer ${tokens.access_token}` } }
     );
     const user = await userRes.json();
+
+    // Store refresh token server-side (DB only) so YouTube Analytics
+    // revenue + Gmail deals keep working after this login session.
+    if (user.email) {
+      try {
+        await saveRefreshToken(user.email, user.name, user.picture, tokens.refresh_token);
+      } catch (e) {
+        console.error("Could not store refresh token (is DATABASE_URL set?)", e);
+      }
+    }
 
     const payload = {
       name: user.name || "Creator",

@@ -3,8 +3,9 @@ import { useRouter } from "next/router";
 
 const TABS = ["Overview", "Brand Deals", "Team", "Payroll", "Contracts", "Video Ideas"];
 const ROLES = ["Editor", "Thumbnail maker", "Description writer", "Social manager", "Manager"];
+const money = (n) => "$" + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
 
-function load(key, fallback) {
+function loadLocal(key, fallback) {
   try {
     const raw = localStorage.getItem(`cos:${key}`);
     return raw ? JSON.parse(raw) : fallback;
@@ -12,10 +13,13 @@ function load(key, fallback) {
     return fallback;
   }
 }
-function save(key, value) {
+function saveLocal(key, value) {
   try { localStorage.setItem(`cos:${key}`, JSON.stringify(value)); } catch {}
 }
-const money = (n) => "$" + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
+async function api(path, options) {
+  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...options });
+  return r.json().catch(() => ({}));
+}
 
 export default function Dashboard() {
   const router = useRouter();
@@ -27,6 +31,9 @@ export default function Dashboard() {
   const [records, setRecords] = useState([]);
   const [contracts, setContracts] = useState([]);
   const [ideas, setIdeas] = useState([]);
+  const [dbReady, setDbReady] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const [syncMsg, setSyncMsg] = useState("");
 
   const [member, setMember] = useState({ name: "", email: "", role: "Editor", commissionRate: 15 });
   const [record, setRecord] = useState({ videoTitle: "", totalRevenue: "", commissionRate: 15, memberName: "" });
@@ -34,30 +41,52 @@ export default function Dashboard() {
   const [idea, setIdea] = useState({ title: "", niche: "", score: 7 });
 
   useEffect(() => {
-    fetch("/api/auth/me")
-      .then(async (r) => {
-        if (!r.ok) return router.push("/login");
-        const d = await r.json();
-        setUser(d.user);
-      })
-      .catch(() => router.push("/login"));
+    let cancelled = false;
+    (async () => {
+      const me = await fetch("/api/auth/me").then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (!me) { router.push("/login"); return; }
+      if (cancelled) return;
+      setUser(me.user);
 
-    fetch("/api/youtube-stats").then((r) => r.json()).then(setYt).catch(() => setYt(null));
-    fetch("/api/brand-deals").then((r) => r.json()).then((d) => setDeals(d.deals || [])).catch(() => {});
+      const [ytData, dealsData, teamData, payrollData, contractsData, ideasData] = await Promise.all([
+        api("/api/youtube-stats"),
+        api("/api/brand-deals"),
+        api("/api/team"),
+        api("/api/payroll"),
+        api("/api/contracts"),
+        api("/api/ideas"),
+      ]);
+      if (cancelled) return;
+      setYt(ytData && ytData.source ? ytData : null);
+      setDeals(dealsData.deals || []);
 
-    setTeam(load("team", [
-      { id: "t1", name: "Alex Rivera", email: "alex@example.com", role: "Editor", commissionRate: 15 },
-      { id: "t2", name: "Maria Chen", email: "maria@example.com", role: "Thumbnail maker", commissionRate: 20 },
-    ]));
-    setRecords(load("records", []));
-    setContracts(load("contracts", []));
-    setIdeas(load("ideas", [{ id: "i1", title: "I Tried Editing Like a Pro for 30 Days", niche: "creator tips", score: 8 }]));
+      const persistent = Boolean(teamData.persistent);
+      setDbReady(persistent);
+      if (persistent) {
+        setTeam(teamData.items || []);
+        setRecords(payrollData.items || []);
+        setContracts(contractsData.items || []);
+        setIdeas(ideasData.items || []);
+      } else {
+        setTeam(loadLocal("team", [
+          { id: "t1", name: "Alex Rivera", email: "alex@example.com", role: "Editor", commissionRate: 15 },
+          { id: "t2", name: "Maria Chen", email: "maria@example.com", role: "Thumbnail maker", commissionRate: 20 },
+        ]));
+        setRecords(loadLocal("records", []));
+        setContracts(loadLocal("contracts", []));
+        setIdeas(loadLocal("ideas", [{ id: "i1", title: "I Tried Editing Like a Pro for 30 Days", niche: "creator tips", score: 8 }]));
+      }
+      setHydrated(true);
+    })();
+    return () => { cancelled = true; };
   }, [router]);
 
-  useEffect(() => { if (team.length) save("team", team); }, [team]);
-  useEffect(() => { save("records", records); }, [records]);
-  useEffect(() => { save("contracts", contracts); }, [contracts]);
-  useEffect(() => { save("ideas", ideas); }, [ideas]);
+  // Persist to localStorage ONLY in demo mode and ONLY after hydration.
+  // (Fixes a bug where empty initial state overwrote saved data on load.)
+  useEffect(() => { if (hydrated && !dbReady) saveLocal("team", team); }, [team, hydrated, dbReady]);
+  useEffect(() => { if (hydrated && !dbReady) saveLocal("records", records); }, [records, hydrated, dbReady]);
+  useEffect(() => { if (hydrated && !dbReady) saveLocal("contracts", contracts); }, [contracts, hydrated, dbReady]);
+  useEffect(() => { if (hydrated && !dbReady) saveLocal("ideas", ideas); }, [ideas, hydrated, dbReady]);
 
   const totals = useMemo(() => {
     const teamPay = records.reduce((s, r) => s + (Number(r.totalRevenue) * Number(r.commissionRate)) / 100, 0);
@@ -70,29 +99,79 @@ export default function Dashboard() {
     router.push("/login");
   }
 
-  function addMember(e) {
+  async function syncGmail() {
+    setSyncMsg("Syncing Gmail…");
+    const r = await api("/api/gmail-sync", { method: "POST", body: "{}" });
+    if (r.ok) {
+      setSyncMsg(`Gmail sync done: ${r.inserted} new deal(s) from ${r.synced} email(s).`);
+      const d = await api("/api/brand-deals");
+      setDeals(d.deals || []);
+    } else {
+      setSyncMsg(r.error || "Gmail sync failed.");
+    }
+  }
+
+  async function addMember(e) {
     e.preventDefault();
     if (!member.name.trim()) return;
-    setTeam([...team, { ...member, id: Date.now().toString(), commissionRate: Number(member.commissionRate || 0) }]);
+    const payload = { ...member, commissionRate: Number(member.commissionRate || 0) };
+    if (dbReady) {
+      const r = await api("/api/team", { method: "POST", body: JSON.stringify(payload) });
+      if (r.item) setTeam([r.item, ...team]);
+    } else {
+      setTeam([...team, { ...payload, id: Date.now().toString() }]);
+    }
     setMember({ name: "", email: "", role: "Editor", commissionRate: 15 });
   }
-  function addRecord(e) {
+  async function removeMember(id) {
+    if (dbReady) await api(`/api/team?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    setTeam(team.filter((x) => x.id !== id));
+  }
+  async function addRecord(e) {
     e.preventDefault();
     if (!record.videoTitle.trim() || !record.totalRevenue) return;
-    setRecords([{ ...record, id: Date.now().toString(), status: "pending", totalRevenue: Number(record.totalRevenue), commissionRate: Number(record.commissionRate || 0), createdAt: new Date().toISOString() }, ...records]);
+    const payload = { ...record, totalRevenue: Number(record.totalRevenue), commissionRate: Number(record.commissionRate || 0) };
+    if (dbReady) {
+      const r = await api("/api/payroll", { method: "POST", body: JSON.stringify(payload) });
+      if (r.item) setRecords([r.item, ...records]);
+    } else {
+      setRecords([{ ...payload, id: Date.now().toString(), status: "pending" }, ...records]);
+    }
     setRecord({ videoTitle: "", totalRevenue: "", commissionRate: 15, memberName: "" });
   }
-  function addContract(e) {
+  async function markPaid(id) {
+    if (dbReady) await api("/api/payroll", { method: "PATCH", body: JSON.stringify({ id, status: "paid" }) });
+    setRecords(records.map((x) => (x.id === id ? { ...x, status: "paid" } : x)));
+  }
+  async function addContract(e) {
     e.preventDefault();
     if (!contract.title.trim()) return;
-    setContracts([{ ...contract, id: Date.now().toString(), signedAt: new Date().toISOString() }, ...contracts]);
+    const payload = { ...contract, commissionRate: Number(contract.commissionRate || 0) };
+    if (dbReady) {
+      const r = await api("/api/contracts", { method: "POST", body: JSON.stringify(payload) });
+      if (r.item) setContracts([r.item, ...contracts]);
+    } else {
+      setContracts([{ ...payload, id: Date.now().toString() }, ...contracts]);
+    }
     setContract({ title: "", partyB: "", terms: "", commissionRate: 15 });
   }
-  function addIdea(e) {
+  async function addIdea(e) {
     e.preventDefault();
     if (!idea.title.trim()) return;
-    setIdeas([{ ...idea, id: Date.now().toString(), score: Number(idea.score || 5) }, ...ideas]);
+    const payload = { ...idea, score: Number(idea.score || 5) };
+    if (dbReady) {
+      const r = await api("/api/ideas", { method: "POST", body: JSON.stringify(payload) });
+      if (r.item) setIdeas([r.item, ...ideas]);
+    } else {
+      setIdeas([{ ...payload, id: Date.now().toString() }, ...ideas]);
+    }
     setIdea({ title: "", niche: "", score: 7 });
+  }
+  async function setDealStatus(deal, status) {
+    if (dbReady) {
+      await api("/api/brand-deals", { method: "POST", body: JSON.stringify({ id: deal.id, status, company: deal.company, offerAmount: deal.offerAmount, deadline: deal.deadline, commissionRate: deal.commissionRate, requirements: deal.requirements }) });
+    }
+    setDeals(deals.map((d) => (d.id === deal.id ? { ...d, status } : d)));
   }
 
   if (!user) return <main className="center"><p>Loading Creator OS…</p></main>;
@@ -103,7 +182,7 @@ export default function Dashboard() {
         <div className="logo"><img src="/logo.svg" alt="" /> Creator OS</div>
         <div className="row">
           <div className="avatar">{(user.name || "C").split(" ").map((w) => w[0]).slice(0, 2).join("")}</div>
-          <div><div style={{ fontWeight: 700, fontSize: 14 }}>{user.name}</div><div className="small">{user.email} · {user.provider}</div></div>
+          <div><div style={{ fontWeight: 700, fontSize: 14 }}>{user.name}</div><div className="small">{user.email} · {user.provider} · {dbReady ? "Database connected" : "Demo storage (add DATABASE_URL)"}</div></div>
           <button className="btn secondary" onClick={logout}>Sign out</button>
         </div>
       </div>
@@ -119,7 +198,7 @@ export default function Dashboard() {
           <div className="grid">
             <div className="card"><h3>Subscribers</h3><div className="big">{yt ? Number(yt.subscriberCount).toLocaleString() : "—"}</div><p className="small">{yt?.channelTitle || ""}</p></div>
             <div className="card"><h3>Videos</h3><div className="big">{yt ? Number(yt.videoCount).toLocaleString() : "—"}</div><p className="small">Lifetime views: {yt ? Number(yt.viewCount).toLocaleString() : "—"}</p></div>
-            <div className="card"><h3>Revenue estimate</h3><div className="big">{yt ? money(yt.revenueEstimate) : "—"}</div><p className="small">{yt?.isMock ? "Demo data" : "Estimate"} — {yt?.note || ""}</p></div>
+            <div className="card"><h3>Revenue (28d)</h3><div className="big">{yt ? money(yt.revenue ?? yt.revenueEstimate) : "—"}</div><p className="small">{yt?.isMock ? "Demo data" : yt?.source} — {yt?.note || ""}</p></div>
             <div className="card"><h3>Pending brand deals</h3><div className="big">{deals.filter((d) => d.status === "pending").length}</div><p className="small">Team: {team.length} · Commission records: {records.length}</p></div>
           </div>
           <div className="panel">
@@ -132,9 +211,20 @@ export default function Dashboard() {
       {tab === "Brand Deals" && (
         <div className="panel">
           <h2>Brand deals</h2>
-          <p className="small">Demo inbox. Connect Gmail OAuth (gmail.readonly) to sync real offers — deal acceptance logic is ready in /api/brand-deals.</p>
-          <table><thead><tr><th>Company</th><th>Offer</th><th>Deadline</th><th>Status</th><th>Requirements</th></tr></thead>
-          <tbody>{deals.map((d) => <tr key={d.id}><td>{d.company}</td><td>{money(d.offerAmount)}</td><td>{d.responseDeadline}</td><td><span className={d.status === "pending" ? "pill warn" : "pill ok"}>{d.status}</span></td><td>{d.requirements}</td></tr>)}</tbody></table>
+          <p className="small">Sync pulls brand/sponsor emails from your Gmail into deals (needs DATABASE_URL + Google sign-in with Gmail access, and the Gmail API enabled).</p>
+          <div className="row" style={{ margin: "10px 0" }}>
+            <button className="btn" onClick={syncGmail}>Sync Gmail deals</button>
+            {syncMsg && <span className="small">{syncMsg}</span>}
+          </div>
+          <table><thead><tr><th>Company</th><th>Offer</th><th>Deadline</th><th>Status</th><th>Requirements</th><th>Decision</th></tr></thead>
+          <tbody>{deals.map((d) => (
+            <tr key={d.id}><td>{d.company}</td><td>{money(d.offerAmount)}</td><td>{d.deadline || "—"}</td>
+            <td><span className={d.status === "pending" ? "pill warn" : "pill ok"}>{d.status}</span></td><td>{d.requirements}</td>
+            <td><div className="row">
+              <button className="btn secondary" onClick={() => setDealStatus(d, "accepted")}>Accept</button>
+              <button className="btn secondary" onClick={() => setDealStatus(d, "rejected")}>Reject</button>
+            </div></td></tr>
+          ))}</tbody></table>
         </div>
       )}
 
@@ -150,7 +240,7 @@ export default function Dashboard() {
           </form>
           <div className="panel"><h2>Team ({team.length})</h2>
             <table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Commission</th><th></th></tr></thead>
-            <tbody>{team.map((m) => <tr key={m.id}><td>{m.name}</td><td>{m.email}</td><td>{m.role}</td><td>{m.commissionRate}%</td><td><button className="btn secondary" onClick={() => setTeam(team.filter((x) => x.id !== m.id))}>Remove</button></td></tr>)}</tbody></table>
+            <tbody>{team.map((m) => <tr key={m.id}><td>{m.name}</td><td>{m.email}</td><td>{m.role}</td><td>{m.commissionRate}%</td><td><button className="btn secondary" onClick={() => removeMember(m.id)}>Remove</button></td></tr>)}</tbody></table>
           </div>
         </>
       )}
@@ -161,7 +251,7 @@ export default function Dashboard() {
             <h2>Calculate commission for a video</h2>
             <label>Video title<input value={record.videoTitle} onChange={(e) => setRecord({ ...record, videoTitle: e.target.value })} required /></label>
             <label>Team member
-              <select value={record.memberName} onChange={(e) => setRecord({ ...record, memberName: e.target.value, commissionRate: (team.find((t) => t.name === e.target.value)?.commissionRate ?? record.commissionRate) })}>
+              <select value={record.memberName} onChange={(e) => { const mt = team.find((t) => t.name === e.target.value); setRecord({ ...record, memberName: e.target.value, commissionRate: mt ? mt.commissionRate : record.commissionRate }); }}>
                 <option value="">Select…</option>{team.map((t) => <option key={t.id}>{t.name}</option>)}
               </select></label>
             <label>Total revenue ($)<input type="number" min="0" step="0.01" value={record.totalRevenue} onChange={(e) => setRecord({ ...record, totalRevenue: e.target.value })} required /></label>
@@ -172,7 +262,7 @@ export default function Dashboard() {
           <div className="panel"><h2>Records</h2>
             {records.length === 0 ? <p className="small">No records yet.</p> : (
               <table><thead><tr><th>Video</th><th>Revenue</th><th>Rate</th><th>Team pay</th><th>Creator</th><th>Status</th></tr></thead>
-              <tbody>{records.map((r) => { const pay = (r.totalRevenue * r.commissionRate) / 100; return <tr key={r.id}><td>{r.videoTitle}{r.memberName ? ` — ${r.memberName}` : ""}</td><td>{money(r.totalRevenue)}</td><td>{r.commissionRate}%</td><td>{money(pay)}</td><td>{money(r.totalRevenue - pay)}</td><td><span className="pill warn">{r.status}</span> <button className="btn secondary" onClick={() => setRecords(records.map((x) => x.id === r.id ? { ...x, status: "paid" } : x))}>Mark paid</button></td></tr>; })}</tbody></table>)}
+              <tbody>{records.map((r) => { const pay = (Number(r.totalRevenue) * Number(r.commissionRate)) / 100; return <tr key={r.id}><td>{r.videoTitle}{r.memberName ? ` — ${r.memberName}` : ""}</td><td>{money(r.totalRevenue)}</td><td>{r.commissionRate}%</td><td>{money(pay)}</td><td>{money(Number(r.totalRevenue) - pay)}</td><td><span className="pill warn">{r.status}</span> <button className="btn secondary" onClick={() => markPaid(r.id)}>Mark paid</button></td></tr>; })}</tbody></table>)}
           </div>
         </>
       )}
@@ -209,7 +299,7 @@ export default function Dashboard() {
         </>
       )}
 
-      <p className="small">Demo storage is per-browser (localStorage). Add a database (e.g. Supabase) before inviting a real team — see README.</p>
+      <p className="small">{dbReady ? "Saved to your database (per account)." : "Demo storage is per-browser (localStorage). Add the free Neon DATABASE_URL to persist per account on the server — see README."}</p>
     </main>
   );
 }
