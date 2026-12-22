@@ -1,17 +1,40 @@
 import "../styles/globals.css";
 import Head from "next/head";
-
-const CLOUDS = [
-  { w: 220, top: "9%", dur: "95s", delay: "-18s", op: 0.95 },
-  { w: 150, top: "22%", dur: "75s", delay: "-52s", op: 0.8 },
-  { w: 300, top: "4%", dur: "125s", delay: "-70s", op: 0.7 },
-  { w: 130, top: "38%", dur: "65s", delay: "-30s", op: 0.75 },
-  { w: 260, top: "58%", dur: "110s", delay: "-88s", op: 0.55 },
-  { w: 170, top: "74%", dur: "85s", delay: "-12s", op: 0.65 },
-  { w: 200, top: "86%", dur: "100s", delay: "-60s", op: 0.5 },
-];
+import { useEffect } from "react";
 
 export default function App({ Component, pageProps }) {
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    // Gentle cloud parallax on scroll.
+    let raf = null;
+    const onScroll = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        document.documentElement.style.setProperty("--skyY", `${window.scrollY}px`);
+        raf = null;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+
+    // Cursor-following sheen on glass cards/panels.
+    const onMove = (e) => {
+      const el = e.target && e.target.closest ? e.target.closest(".card,.panel,.preview") : null;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--mx", `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
+      el.style.setProperty("--my", `${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+    };
+    document.addEventListener("mousemove", onMove, { passive: true });
+
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("mousemove", onMove);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+
   return (
     <>
       <Head>
@@ -23,16 +46,7 @@ export default function App({ Component, pageProps }) {
         )}
       </Head>
       <div className="sky" aria-hidden="true">
-        <div className="orb" style={{ width: 420, height: 420, left: "-8%", top: "-12%", background: "rgba(96,165,250,.35)" }} />
-        <div className="orb" style={{ width: 360, height: 360, right: "-6%", top: "28%", background: "rgba(56,189,248,.3)", animationDelay: "-6s" }} />
-        <div className="orb" style={{ width: 300, height: 300, left: "32%", bottom: "-14%", background: "rgba(147,197,253,.32)", animationDelay: "-3s" }} />
-        {CLOUDS.map((c, i) => (
-          <div
-            key={i}
-            className="cloud"
-            style={{ width: c.w, height: Math.round(c.w * 0.16), top: c.top, opacity: c.op, animationDuration: c.dur, animationDelay: c.delay }}
-          />
-        ))}
+        <img src="/clouds.webp" alt="" />
       </div>
       <Component {...pageProps} />
     </>
