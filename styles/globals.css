@@ -39,7 +39,7 @@ a:hover{text-decoration:underline}
 .center{min-height:100vh;display:grid;place-items:center;padding:24px}
 
 .logo{display:flex;align-items:center;gap:11px;font-weight:800;font-size:19px;letter-spacing:.01em;color:var(--text)}
-.logo img{width:40px;height:40px;filter:drop-shadow(0 6px 18px rgba(124,140,255,.45))}
+.logo img{width:40px;height:40px;filter:invert(1) drop-shadow(0 6px 18px rgba(124,140,255,.35))}
 .logo:hover{text-decoration:none}
 
 /* Nav */
@@ -171,6 +171,15 @@ tbody tr:hover{background:rgba(255,255,255,.03)}
 .empty b{color:var(--text);display:block;font-size:16px;margin-bottom:6px}
 .connect-banner{border:1px solid rgba(167,139,250,.45);background:linear-gradient(90deg,rgba(124,140,255,.16),rgba(236,72,153,.12));border-radius:var(--radius);padding:22px;display:flex;justify-content:space-between;gap:18px;align-items:center;flex-wrap:wrap;margin:18px 0}
 .connect-banner h2{margin:0 0 6px;font-size:20px}
+
+/* Legal pages */
+.legal{max-width:800px}
+.legal h1{font-size:clamp(32px,5vw,46px);margin:26px 0 8px}
+.legal h2{font-size:21px;margin:32px 0 10px}
+.legal p,.legal li{color:var(--muted);line-height:1.7;font-size:15.5px}
+.legal ul{padding-left:20px;display:flex;flex-direction:column;gap:7px}
+.legal-meta{color:var(--muted2);font-size:13px;margin-bottom:8px}
+.legal code{background:rgba(255,255,255,.07);padding:1px 6px;border-radius:6px;font-size:.9em;color:#c7d2fe}
 
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}

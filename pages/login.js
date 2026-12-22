@@ -57,6 +57,9 @@ export default function Login() {
             <code>https://YOUR-DOMAIN/api/auth/callback</code>
           </p>
           <p style={{ marginTop: 18 }}><Link href="/">← Back to home</Link></p>
+          <p className="small" style={{ marginTop: 10 }}>
+            By continuing you agree to our <Link href="/terms">Terms of Service</Link> and <Link href="/privacy">Privacy Policy</Link>.
+          </p>
         </section>
       </div>
     </main>

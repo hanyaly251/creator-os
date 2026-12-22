@@ -155,7 +155,7 @@ export default function Home() {
 
       <footer className="footer">
         <span>© 2026 Creator OS — open source under the MIT License.</span>
-        <span>Built for creators who work with a team.</span>
+        <span><Link href="/privacy">Privacy Policy</Link> · <Link href="/terms">Terms of Service</Link> · Built for creators who work with a team.</span>
       </footer>
     </main>
   );
