@@ -1,16 +1,18 @@
 import { getSession } from "../../lib/session";
 import { getAccessToken } from "../../lib/google";
 
-const MOCK = {
-  isMock: true,
-  source: "demo",
-  channelTitle: "Demo Channel",
-  subscriberCount: 285000,
-  videoCount: 142,
-  viewCount: 1850000,
-  revenueEstimate: 12450.5,
+// Returned when no channel is connected. Real zeros/nulls — never fake numbers.
+const NOT_CONNECTED = {
+  connected: false,
+  isMock: false,
+  source: "not-connected",
+  channelTitle: "",
+  subscriberCount: null,
+  videoCount: null,
+  viewCount: null,
+  revenueEstimate: null,
   revenue: null,
-  note: "Demo data. Connect your channel with Google (adds YouTube + Analytics scopes) or set YOUTUBE_API_KEY + YOUTUBE_CHANNEL_ID for real counts.",
+  note: "Connect your channel with Google to see real analytics.",
 };
 
 function isoDate(d) {
@@ -48,6 +50,7 @@ export default async function handler(req, res) {
         if (item) {
           const s = item.statistics || {};
           return res.status(200).json({
+            connected: true,
             isMock: false,
             source: revenue !== null ? "youtube-analytics-api" : "youtube-data-api-v3 (oauth)",
             channelTitle: item.snippet?.title || "",
@@ -82,6 +85,7 @@ export default async function handler(req, res) {
         const s = item.statistics || {};
         const views = Number(s.viewCount || 0);
         return res.status(200).json({
+          connected: true,
           isMock: false,
           source: "youtube-data-api-v3 (api key)",
           channelTitle: item.snippet?.title || "",
@@ -98,6 +102,6 @@ export default async function handler(req, res) {
     }
   }
 
-  // 3) Demo fallback (labelled, never passed off as real).
-  return res.status(200).json(MOCK);
+  // 3) Not connected: honest empty state, never invented numbers.
+  return res.status(200).json(NOT_CONNECTED);
 }

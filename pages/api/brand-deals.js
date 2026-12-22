@@ -1,11 +1,5 @@
 import { hasDB, getSql, ensureSchema, requireUser } from "../../lib/db";
 
-export const DEMO_DEALS = [
-  { id: "deal-1", company: "TechBrand Studios", offerAmount: 5000, status: "pending", deadline: "2026-01-15", commissionRate: 20, requirements: "100k+ views, tech niche, 60s+ integration" },
-  { id: "deal-2", company: "FashionForward", offerAmount: 3500, status: "accepted", deadline: "2026-01-10", commissionRate: 15, requirements: "Fashion/lifestyle content" },
-  { id: "deal-3", company: "GamingGear Co.", offerAmount: 7500, status: "pending", deadline: "2026-01-20", commissionRate: 25, requirements: "Gaming content, gameplay footage" },
-];
-
 function toClient(r) {
   return {
     id: r.id,
@@ -22,13 +16,13 @@ function toClient(r) {
 export default async function handler(req, res) {
   const user = requireUser(req, res);
   if (!user) return;
-  const userEmail = user.email || "demo@creatoros.local";
+  const userEmail = user.email || "";
 
   if (!hasDB()) {
     if (req.method === "POST") {
-      return res.status(200).json({ persistent: false, ok: true, note: "Demo mode: add DATABASE_URL (Neon free) to save deal decisions." });
+      return res.status(200).json({ persistent: false, ok: false, note: "Database not configured. Add DATABASE_URL (Neon) to save deal decisions." });
     }
-    return res.status(200).json({ persistent: false, isMock: true, source: "demo", deals: DEMO_DEALS, pendingDeals: 2 });
+    return res.status(200).json({ persistent: false, deals: [], pendingDeals: 0, source: "not-connected" });
   }
 
   const sql = getSql();
@@ -36,11 +30,10 @@ export default async function handler(req, res) {
 
   if (req.method === "GET") {
     const rows = await sql.query("SELECT * FROM cos_deals WHERE user_email=$1 ORDER BY created_at DESC", [userEmail]);
-    const deals = rows.length ? rows.map(toClient) : DEMO_DEALS;
+    const deals = rows.map(toClient);
     return res.status(200).json({
       persistent: true,
-      isMock: rows.length === 0,
-      source: rows.length ? "database/gmail" : "demo (no deals synced yet — use Sync Gmail)",
+      source: deals.length ? "database/gmail" : "empty",
       deals,
       pendingDeals: deals.filter((d) => d.status === "pending").length,
     });
@@ -49,7 +42,6 @@ export default async function handler(req, res) {
   if (req.method === "POST") {
     const { id, status, company, offerAmount, deadline, commissionRate, requirements } = req.body || {};
     if (id && status) {
-      // Update status; insert the demo deal row first if it is not stored yet.
       await sql.query(
         `INSERT INTO cos_deals (id,user_email,company,offer_amount,status,deadline,commission_rate,requirements,source)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'manual')

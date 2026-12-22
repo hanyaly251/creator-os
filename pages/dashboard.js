@@ -68,20 +68,17 @@ export default function Dashboard() {
         setContracts(contractsData.items || []);
         setIdeas(ideasData.items || []);
       } else {
-        setTeam(loadLocal("team", [
-          { id: "t1", name: "Alex Rivera", email: "alex@example.com", role: "Editor", commissionRate: 15 },
-          { id: "t2", name: "Maria Chen", email: "maria@example.com", role: "Thumbnail maker", commissionRate: 20 },
-        ]));
+        setTeam(loadLocal("team", []));
         setRecords(loadLocal("records", []));
         setContracts(loadLocal("contracts", []));
-        setIdeas(loadLocal("ideas", [{ id: "i1", title: "I Tried Editing Like a Pro for 30 Days", niche: "creator tips", score: 8 }]));
+        setIdeas(loadLocal("ideas", []));
       }
       setHydrated(true);
     })();
     return () => { cancelled = true; };
   }, [router]);
 
-  // Persist to localStorage ONLY in demo mode and ONLY after hydration.
+  // Persist to localStorage ONLY in browser-storage fallback mode and ONLY after hydration.
   // (Fixes a bug where empty initial state overwrote saved data on load.)
   useEffect(() => { if (hydrated && !dbReady) saveLocal("team", team); }, [team, hydrated, dbReady]);
   useEffect(() => { if (hydrated && !dbReady) saveLocal("records", records); }, [records, hydrated, dbReady]);
@@ -182,7 +179,7 @@ export default function Dashboard() {
         <div className="logo"><img src="/logo.svg" alt="" /> Creator OS</div>
         <div className="row">
           <div className="avatar">{(user.name || "C").split(" ").map((w) => w[0]).slice(0, 2).join("")}</div>
-          <div><div style={{ fontWeight: 700, fontSize: 14 }}>{user.name}</div><div className="small">{user.email} · {user.provider} · {dbReady ? "Database connected" : "Demo storage (add DATABASE_URL)"}</div></div>
+          <div><div style={{ fontWeight: 700, fontSize: 14 }}>{user.name}</div><div className="small">{user.email} · {dbReady ? "Database connected" : "Browser storage — add DATABASE_URL to sync"}</div></div>
           <button className="btn secondary" onClick={logout}>Sign out</button>
         </div>
       </div>
@@ -195,10 +192,19 @@ export default function Dashboard() {
 
       {tab === "Overview" && (
         <>
+          {yt && yt.connected === false && (
+            <div className="connect-banner">
+              <div>
+                <h2>Connect your YouTube channel</h2>
+                <p className="small" style={{ maxWidth: 560 }}>See real subscribers, views and revenue here. Connect once with Google (YouTube + Analytics access) — takes under a minute.</p>
+              </div>
+              <a className="btn" href="/api/auth/google">Connect YouTube</a>
+            </div>
+          )}
           <div className="grid">
-            <div className="card"><h3>Subscribers</h3><div className="big">{yt ? Number(yt.subscriberCount).toLocaleString() : "—"}</div><p className="small">{yt?.channelTitle || ""}</p></div>
-            <div className="card"><h3>Videos</h3><div className="big">{yt ? Number(yt.videoCount).toLocaleString() : "—"}</div><p className="small">Lifetime views: {yt ? Number(yt.viewCount).toLocaleString() : "—"}</p></div>
-            <div className="card"><h3>Revenue (28d)</h3><div className="big">{yt ? money(yt.revenue ?? yt.revenueEstimate) : "—"}</div><p className="small">{yt?.isMock ? "Demo data" : yt?.source} — {yt?.note || ""}</p></div>
+            <div className="card"><h3>Subscribers</h3><div className="big">{yt?.subscriberCount != null ? Number(yt.subscriberCount).toLocaleString() : "—"}</div><p className="small">{yt?.channelTitle || ""}</p></div>
+            <div className="card"><h3>Videos</h3><div className="big">{yt?.videoCount != null ? Number(yt.videoCount).toLocaleString() : "—"}</div><p className="small">Lifetime views: {yt?.viewCount != null ? Number(yt.viewCount).toLocaleString() : "—"}</p></div>
+            <div className="card"><h3>Revenue (28d)</h3><div className="big">{(yt?.revenue ?? yt?.revenueEstimate) != null ? money(yt.revenue ?? yt.revenueEstimate) : "—"}</div><p className="small">{yt?.source ? `${yt.source} — ` : ""}{yt?.note || ""}</p></div>
             <div className="card"><h3>Pending brand deals</h3><div className="big">{deals.filter((d) => d.status === "pending").length}</div><p className="small">Team: {team.length} · Commission records: {records.length}</p></div>
           </div>
           <div className="panel">
@@ -216,6 +222,9 @@ export default function Dashboard() {
             <button className="btn" onClick={syncGmail}>Sync Gmail deals</button>
             {syncMsg && <span className="small">{syncMsg}</span>}
           </div>
+          {deals.length === 0 && (
+            <div className="empty"><b>No brand deals yet</b>Sync your Gmail above — sponsor emails will appear here with amount, deadline and requirements.</div>
+          )}
           <table><thead><tr><th>Company</th><th>Offer</th><th>Deadline</th><th>Status</th><th>Requirements</th><th>Decision</th></tr></thead>
           <tbody>{deals.map((d) => (
             <tr key={d.id}><td>{d.company}</td><td>{money(d.offerAmount)}</td><td>{d.deadline || "—"}</td>
@@ -299,7 +308,7 @@ export default function Dashboard() {
         </>
       )}
 
-      <p className="small">{dbReady ? "Saved to your database (per account)." : "Demo storage is per-browser (localStorage). Add the free Neon DATABASE_URL to persist per account on the server — see README."}</p>
+      <p className="small">{dbReady ? "Saved to your database, per account." : "Saved only in this browser. Add the free Neon DATABASE_URL to persist per account on the server — see README."}</p>
     </main>
   );
 }

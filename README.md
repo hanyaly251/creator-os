@@ -12,9 +12,9 @@ cp .env.example .env.local   # fill in your own values (never commit .env.local)
 npm run dev                  # http://localhost:3000
 ```
 
-**Continue with demo account** works instantly with no keys. Everything else
-turns real as you add the credentials below (the UI always labels demo data —
-it never passes mock numbers off as real).
+Sign in with Google (keys below; for local dev allow
+`http://localhost:3000/api/auth/callback` in Google Cloud). The app never
+invents numbers — unconnected states show honest “connect” prompts instead.
 
 ## Free database: Neon (Postgres)
 
@@ -30,7 +30,7 @@ tier, no pause/workarounds needed for a side project:
    `cos_deals`). No migrations to run.
 
 Without `DATABASE_URL` the app still runs, but saves only in the browser
-(`localStorage`, per-device demo mode).
+(`localStorage`, per-device fallback mode).
 
 > Alternative: Supabase Postgres works too (same `DATABASE_URL` format), but
 > free Supabase projects pause after inactivity — Neon was chosen to avoid that.
@@ -93,7 +93,7 @@ same Google redirect URI with your `*.vercel.app` domain.
 
 ## Limitations (honest)
 
-- Demo mode (no DB/Google): data is per-browser; deals/stats are labelled demo.
+- Without a database, data is per-browser only; without a connected channel, analytics show “connect” states (no placeholder numbers).
 - Contract PDF upload/parsing is not included — terms + commission % are
   entered manually and drive the payroll calculator.
 - Team members are records (name/email/role/commission), not separate logins.
