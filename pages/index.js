@@ -415,11 +415,11 @@ export default function Home() {
       </section>
 
       <footer>
+        <div className="footer-brand">
+          <Link className="logo" href="/"><img src="/logo.svg" alt="Creator OS" /> Creator&nbsp;OS</Link>
+          <p className="small" style={{ marginTop: 14, maxWidth: 300 }}>The calm operating system for YouTube creators and their teams.</p>
+        </div>
         <div className="footer-grid">
-          <div>
-            <Link className="logo" href="/"><img src="/logo.svg" alt="Creator OS" /> Creator&nbsp;OS</Link>
-            <p className="small" style={{ marginTop: 14, maxWidth: 300 }}>The calm operating system for YouTube creators and their teams.</p>
-          </div>
           <div>
             <h4>Product</h4>
             <a href="#features">Features</a>
@@ -439,7 +439,7 @@ export default function Home() {
             <Link href="/terms">Terms of Service</Link>
           </div>
         </div>
-        <div className="footer" style={{ marginTop: 10 }}>
+        <div className="footer">
           <span>© 2026 Creator OS — open source under the MIT License.</span>
           <span>Built for creators who work with a team.</span>
         </div>
