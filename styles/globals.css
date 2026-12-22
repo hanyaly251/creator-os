@@ -13,7 +13,9 @@
 html{scroll-behavior:smooth;background:#dfe9f2}
 html,body{margin:0;padding:0}
 body{
-  background:linear-gradient(180deg,#dbeafe,#ffffff 55%,#e0f2fe);
+  /* Transparent so the fixed cloud sky layer (z-index:-1) stays visible;
+     html keeps #dfe9f2 as the matching fallback tone. */
+  background:transparent;
   color:var(--text);
   font-family:Geist,Inter,"Segoe UI",system-ui,-apple-system,sans-serif;
   -webkit-font-smoothing:antialiased;
